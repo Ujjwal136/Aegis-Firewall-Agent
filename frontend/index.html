@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aegis Firewall Agent</title>
+  <style>
+    :root {
+      --bg: #0e1116;
+      --card: #141a22;
+      --line: #243042;
+      --text: #e8eef7;
+      --muted: #9eb0c8;
+      --ok: #58d68d;
+      --warn: #f5b041;
+      --accent: #3ea6ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Consolas", "Courier New", monospace;
+      background: radial-gradient(circle at top left, #172033, var(--bg) 42%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .shell { max-width: 980px; margin: 24px auto; padding: 12px; }
+    .panel {
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, #151d2a, var(--card));
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .title { font-size: 18px; margin: 0 0 8px; }
+    .muted { color: var(--muted); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    textarea {
+      width: 100%; min-height: 120px; resize: vertical; border-radius: 8px;
+      border: 1px solid var(--line); background: #0f141d; color: var(--text); padding: 10px;
+    }
+    input, button {
+      border: 1px solid var(--line); background: #0f141d; color: var(--text);
+      border-radius: 8px; padding: 8px 10px;
+    }
+    button { cursor: pointer; }
+    button.primary { background: #14314d; border-color: var(--accent); }
+    .badges span {
+      display: inline-block; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; margin-right: 8px;
+    }
+    pre {
+      margin: 0; white-space: pre-wrap; background: #0f141d; border: 1px solid var(--line);
+      border-radius: 8px; padding: 10px;
+    }
+    .ok { color: var(--ok); }
+    .warn { color: var(--warn); }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="panel">
+      <h1 class="title">Aegis Firewall Agent Terminal</h1>
+      <div class="badges">
+        <span>?? AuditChain</span>
+        <span>Sentinel + Redactor</span>
+      </div>
+      <p class="muted">Prompt firewall with tamper-evident auditing.</p>
+    </div>
+
+    <div class="panel">
+      <h2 class="title">Chat</h2>
+      <textarea id="prompt" placeholder="Ask banking analytics questions..."></textarea>
+      <div class="row" style="margin-top:8px;">
+        <input id="session" placeholder="session_id (optional)" />
+        <button class="primary" onclick="sendChat()">Run Pipeline</button>
+      </div>
+      <pre id="chatOut">Awaiting input...</pre>
+    </div>
+
+    <div class="panel">
+      <h2 class="title">Audit Log</h2>
+      <div class="row" style="margin-bottom:8px;">
+        <button onclick="loadAudit()">Refresh Ledger</button>
+        <button onclick="window.location='/api/v1/audit/export/json'">? Export JSON</button>
+        <button onclick="window.location='/api/v1/audit/export/csv'">? Export CSV</button>
+      </div>
+      <pre id="auditOut">No entries loaded.</pre>
+    </div>
+
+    <div class="panel">
+      <h2 class="title">System Status</h2>
+      <pre id="healthOut">Checking status...</pre>
+    </div>
+  </div>
+
+  <script>
+    async function sendChat() {
+      const prompt = document.getElementById('prompt').value;
+      const session = document.getElementById('session').value;
+      const out = document.getElementById('chatOut');
+      out.textContent = 'Running...';
+      const res = await fetch('/api/v1/chat', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({prompt: prompt, session_id: session})
+      });
+      const data = await res.json();
+      out.textContent = JSON.stringify(data, null, 2);
+      loadHealth();
+      loadAudit();
+    }
+
+    async function loadAudit() {
+      const out = document.getElementById('auditOut');
+      const res = await fetch('/api/v1/audit/ledger');
+      const data = await res.json();
+      out.textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function loadHealth() {
+      const out = document.getElementById('healthOut');
+      const res = await fetch('/health');
+      const data = await res.json();
+      const merkleShort = (data.merkle_root || '').slice(0, 12);
+      out.innerHTML = [
+        `Status: ${data.status}`,
+        `Sentinel Loaded: ${data.sentinel_loaded}`,
+        `Redactor Loaded: ${data.redactor_loaded}`,
+        `Merkle Root: ${merkleShort}`,
+        `Chain Intact: ${data.chain_intact ? '?' : '?'}`
+      ].join('\n');
+    }
+
+    loadHealth();
+    loadAudit();
+  </script>
+</body>
+</html>
